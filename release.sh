@@ -4,7 +4,7 @@
 # released yet: publishes it to Hex, tags the commit and creates the GitHub
 # release. Each step is skipped when its result already exists.
 #
-# Reads BUILD_TOOL, ORGANIZATION, CHANGELOG, TAG_PREFIX, TAG_MESSAGE and
+# Reads BUILD_TOOL, ORGANIZATION, CHANGELOG, TAG_PREFIX, TAG_MESSAGE, WAIT and
 # DRY_RUN, and the GITHUB_* , ACTIONS_ID_TOKEN_REQUEST_* and RUNNER_TEMP
 # variables that GitHub Actions sets. gh reads its token from GH_TOKEN.
 
@@ -14,6 +14,7 @@ BUILD_TOOL=${BUILD_TOOL:-}
 CHANGELOG=${CHANGELOG-CHANGELOG.md}
 TAG_PREFIX=${TAG_PREFIX-v}
 TAG_MESSAGE=${TAG_MESSAGE:-}
+WAIT=${WAIT:-true}
 DRY_RUN=${DRY_RUN:-false}
 HEX_API_URL=https://hex.pm/api
 HEX_REPO_URL=https://repo.hex.pm
@@ -391,7 +392,12 @@ if [ "$published" = true ]; then
   echo "$name $version is already on Hex"
 else
   echo "Publishing $name $version to Hex"
-  publish --wait
+
+  if [ "$WAIT" = true ]; then
+    publish --wait
+  else
+    publish
+  fi
 fi
 
 if [ "$tagged" = true ]; then

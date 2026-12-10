@@ -34,7 +34,7 @@ run() {
   set +e
   output=$(
     cd "$work" &&
-      env -u BUILD_TOOL -u ORGANIZATION -u CHANGELOG -u TAG_PREFIX -u TAG_MESSAGE -u DRY_RUN \
+      env -u BUILD_TOOL -u ORGANIZATION -u CHANGELOG -u TAG_PREFIX -u TAG_MESSAGE -u WAIT -u DRY_RUN \
         PATH="$root/test/bin:$PATH" \
         FAKE_STATE="$state" \
         FAKE_PACKAGE="$package-0.1.0" \
@@ -503,6 +503,26 @@ test_empty_tag_prefix() {
   assert_exists "$state/tags/0.1.0"
   assert_exists "$state/releases/0.1.0/notes"
   assert_result tag=0.1.0
+}
+
+test_wait_input_false_publishes_without_wait() {
+  setup mix_project
+  run WAIT=false
+
+  assert_status 0
+  assert_called "mix hex.publish --yes"
+  refute_called "--wait"
+  assert_exists "$state/tags/v0.1.0"
+  assert_exists "$state/releases/v0.1.0"
+}
+
+test_rebar3_wait_input_false() {
+  setup rebar3_project
+  run WAIT=false
+
+  assert_status 0
+  assert_called "rebar3 hex publish --repo hexpm --yes"
+  refute_called "--wait"
 }
 
 test_dry_run_creates_nothing() {
