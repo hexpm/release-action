@@ -228,6 +228,18 @@ On the first push after adding the workflow, the action creates whatever is miss
 
 Releases of the action are tagged `v1.0.0`, `v1.1.0` and so on, and listed in the [changelog](CHANGELOG.md). The tag `v1` moves to the latest `v1.x.y` release. Reference the action by the commit SHA of a release all the same, see [Pin the action by commit SHA](#pin-the-action-by-commit-sha).
 
+### Releasing the action
+
+1. Add a section for the version to [CHANGELOG.md](CHANGELOG.md) and merge it to `main`.
+
+2. Create the GitHub release, which also creates the tag on `main`, with the changelog section as its notes:
+
+   ```
+   $ gh release create v1.1.0 --title v1.1.0 --target main --notes-file notes.md
+   ```
+
+3. The [Release workflow](.github/workflows/release.yml) then points the major version tag, `v1` for `v1.1.0`, to the release. It doesn't run for a pre-release.
+
 ## Development
 
 ```

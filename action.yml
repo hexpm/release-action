@@ -2,6 +2,10 @@ name: Release Hex package
 description: >
   Publishes a Mix or Rebar3 package to Hex, tags the commit and creates the
   GitHub release when the project's version hasn't been released yet
+author: hexpm
+branding:
+  icon: package
+  color: purple
 
 inputs:
   build-tool:
