@@ -1,0 +1,16 @@
+#!/usr/bin/env bash
+
+# Stands in for mix
+
+set -euo pipefail
+
+echo "mix $*" >> "$FAKE_STATE/calls"
+
+case "$1" in
+  deps.get) ;;
+  hex.publish) "$(dirname "$0")/publish" "$@" ;;
+  *)
+    echo "fake mix: unexpected arguments $*" >&2
+    exit 2
+    ;;
+esac

@@ -1,0 +1,93 @@
+#!/usr/bin/env bash
+
+# Stands in for curl, for the URL in the last argument:
+#
+#   * a release in the Hex API: prints 200 when
+#     $FAKE_STATE/hex/<name>-<version> exists and 404 otherwise
+#   * a tarball in an organization's repository: the same for
+#     $FAKE_STATE/hex/<organization>/<name>-<version>, and 401 without the
+#     token of the fake exchange
+#   * GitHub's OIDC token endpoint: a token with the requested audience and
+#     the environment $FAKE_ENVIRONMENT
+#   * Hex's audience and token exchange endpoints
+
+set -euo pipefail
+
+echo "curl $*" >> "$FAKE_STATE/calls"
+
+url=${*: -1}
+
+fails() {
+  case " ${FAKE_FAIL:-} " in
+    *" $1 "*) return 0 ;;
+    *) return 1 ;;
+  esac
+}
+
+status() {
+  if [ -n "${FAKE_HEX_STATUS:-}" ]; then
+    printf %s "$FAKE_HEX_STATUS"
+    [ "$FAKE_HEX_STATUS" != 000 ] || exit 6
+  elif [ -e "$1" ]; then
+    printf 200
+  else
+    printf 404
+  fi
+}
+
+case "$url" in
+  "${ACTIONS_ID_TOKEN_REQUEST_URL:-unset}&audience="*)
+    ! fails oidc || exit 22
+
+    case "$*" in
+      *"Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN"*) ;;
+      *) exit 22 ;;
+    esac
+
+    claims="\"aud\":\"${url##*&audience=}\""
+    [ -z "${FAKE_ENVIRONMENT:-}" ] || claims="$claims,\"environment\":\"$FAKE_ENVIRONMENT\""
+    payload=$(printf '{%s}' "$claims" | base64 | tr -d '=\n' | tr '/+' '_-')
+    printf '{"value":"header.%s.signature"}\n' "$payload"
+    ;;
+  https://hex.pm/api/oidc/audience)
+    printf '{"audience":"%s"}\n' "${FAKE_HEX_AUDIENCE:-hexpm}"
+    ;;
+  https://hex.pm/api/oauth/token)
+    # The assertion has to be a token for the audience hexpm
+    hexpm_token="assertion=header.$(printf '{"aud":"hexpm"' | base64 | tr -d '=\n' | cut -c 1-18)"
+
+    if fails exchange; then
+      printf '{"error":"access_denied","error_description":"no matching workload identity"}'
+      exit 22
+    fi
+
+    case "$*" in
+      *"$hexpm_token"*) printf '{"access_token":"fake-hex-token","token_type":"bearer"}\n' ;;
+      *)
+        printf '{"error":"invalid_grant"}'
+        exit 22
+        ;;
+    esac
+    ;;
+  https://repo.hex.pm/repos/*/tarballs/*.tar)
+    case "$*" in
+      *"Authorization: Bearer fake-hex-token"*) ;;
+      *)
+        printf 401
+        exit 0
+        ;;
+    esac
+
+    path=${url#https://repo.hex.pm/repos/}
+    file=${path##*/}
+    status "$FAKE_STATE/hex/${path%%/*}/${file%.tar}"
+    ;;
+  https://hex.pm/api/packages/*/releases/*)
+    name=${url#https://hex.pm/api/packages/}
+    status "$FAKE_STATE/hex/${name%%/*}-${url##*/}"
+    ;;
+  *)
+    echo "fake curl: unexpected URL $url" >&2
+    exit 2
+    ;;
+esac

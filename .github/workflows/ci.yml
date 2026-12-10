@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Run shellcheck
+        run: shellcheck release.sh test/run.sh test/bin/*
+
+  test:
+    name: Test
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: "28"
+          elixir-version: "1.20"
+          install-hex: false
+          install-rebar: false
+
+      - name: Run the tests
+        run: test/run.sh
+
+  # Runs the action itself on the fixture projects with the real mix, rebar3,
+  # hex.pm and GitHub API. A dry run builds the package and reads from hex.pm
+  # and GitHub, and publishes and creates nothing.
+  dry-run:
+    name: Dry run (${{ matrix.build-tool }})
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        build-tool: [mix, rebar3]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: "28"
+          elixir-version: "1.20"
+          rebar3-version: "3.28.0"
+
+      - id: release
+        uses: ./
+        with:
+          working-directory: test/fixtures/${{ matrix.build-tool }}_project
+          dry-run: true
+
+      - name: Check the outputs
+        env:
+          VERSION: ${{ steps.release.outputs.version }}
+          TAG: ${{ steps.release.outputs.tag }}
+          RELEASED: ${{ steps.release.outputs.released }}
+        run: |
+          [ "$VERSION" = 0.1.0 ]
+          [ "$TAG" = v0.1.0 ]
+          [ "$RELEASED" = false ]
