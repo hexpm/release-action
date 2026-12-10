@@ -13,9 +13,9 @@ inputs:
     default: "."
   organization:
     description: >
-      Hex organization whose repository the package is published to. Empty for
-      a public package. A Mix project's "organization" in mix.exs is used when
-      this is empty
+      Rebar3 only: Hex organization whose repository the package is published
+      to. Empty for a public package. Ignored for a Mix project, which sets
+      "organization" in the package configuration of mix.exs
     default: ""
   changelog:
     description: >

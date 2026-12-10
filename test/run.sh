@@ -560,7 +560,7 @@ test_mix_organization_package() {
   assert_called "scope=repository:acme"
   assert_called "https://repo.hex.pm/repos/acme/tarballs/$package-0.1.0.tar"
   refute_called "https://hex.pm/api/packages"
-  assert_called "mix hex.publish --yes --organization acme --wait"
+  assert_called "mix hex.publish --yes --wait"
   assert_exists "$state/hex/acme/$package-0.1.0"
   assert_exists "$state/releases/v0.1.0"
   assert_output "::add-mask::fake-hex-token"
@@ -568,7 +568,7 @@ test_mix_organization_package() {
 }
 
 test_organization_package_that_is_released() {
-  setup mix_project
+  setup rebar3_project
   mkdir "$state/hex/acme"
   touch "$state/hex/acme/$package-0.1.0"
   existing_tag v0.1.0
@@ -591,28 +591,29 @@ test_rebar3_organization_input() {
   assert_exists "$state/hex/acme/$package-0.1.0"
 }
 
-test_organization_input_overrides_mix_exs() {
+test_organization_input_is_ignored_for_mix() {
   setup mix_project
-  mkdir "$state/hex/other"
-  replace mix.exs 'package: [' 'package: [organization: "acme",'
-  run ORGANIZATION=other FAKE_PACKAGE="other/$package-0.1.0"
+  run ORGANIZATION=acme
 
   assert_status 0
-  assert_called "mix hex.publish --yes --organization other --wait"
+  assert_called "https://hex.pm/api/packages/$package/releases/0.1.0"
+  refute_called "repo.hex.pm"
+  assert_called "mix hex.publish --yes --wait"
+  assert_exists "$state/hex/$package-0.1.0"
 }
 
 test_organization_dry_run() {
-  setup mix_project
+  setup rebar3_project
   run ORGANIZATION=acme DRY_RUN=true
 
   assert_status 0
   assert_called "scope=repository:acme"
-  assert_called "mix hex.publish --yes --organization acme --dry-run"
+  assert_called "rebar3 hex publish --repo hexpm:acme --yes --dry-run"
   refute_called "audience=release-action"
 }
 
 test_organization_without_workload_identity_fails() {
-  setup mix_project
+  setup rebar3_project
   run ORGANIZATION=acme FAKE_FAIL=exchange
 
   assert_status 1
@@ -622,7 +623,7 @@ test_organization_without_workload_identity_fails() {
 }
 
 test_organization_repository_that_denies_the_token_fails() {
-  setup mix_project
+  setup rebar3_project
   run ORGANIZATION=acme FAKE_HEX_STATUS=403
 
   assert_status 1
@@ -631,7 +632,7 @@ test_organization_repository_that_denies_the_token_fails() {
 }
 
 test_invalid_organization_is_rejected() {
-  setup mix_project
+  setup rebar3_project
   run ORGANIZATION=acme/other
 
   assert_status 1

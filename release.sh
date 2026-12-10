@@ -77,7 +77,7 @@ detect_build_tool() {
   esac
 }
 
-# Writes name=, version= and organization= lines to $PROJECT_FILE
+# Writes name= and version= lines to $PROJECT_FILE, and for Mix organization=
 
 read_mix_project() {
   elixir -e '
@@ -127,7 +127,7 @@ read_rebar3_project() {
     Name = proplists:get_value(pkg_name, Props, App),
     ok = file:write_file(
         os:getenv("PROJECT_FILE"),
-        io_lib:format("name=~s~nversion=~s~norganization=~n", [Name, Vsn])
+        io_lib:format("name=~s~nversion=~s~n", [Name, Vsn])
     ),
     halt().
   '
@@ -250,7 +250,7 @@ publish() {
   case "$build_tool" in
     mix)
       mix deps.get
-      mix hex.publish --yes ${organization:+--organization "$organization"} "$@"
+      mix hex.publish --yes "$@"
       ;;
     rebar3)
       rebar3 hex publish --repo "hexpm${organization:+:$organization}" --yes "$@"
@@ -310,7 +310,15 @@ esac
 
 name=$(project_field name)
 version=$(project_field version)
-organization=${ORGANIZATION:-$(project_field organization)}
+
+# Mix reads the organization from mix.exs. Rebar3 has no project setting for
+# it and takes it from the organization input.
+
+case "$build_tool" in
+  mix) organization=$(project_field organization) ;;
+  rebar3) organization=${ORGANIZATION:-} ;;
+esac
+
 tag="$TAG_PREFIX$version"
 
 [[ "$name" =~ ^[a-z][a-z0-9_]*$ ]] ||

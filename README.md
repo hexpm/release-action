@@ -115,6 +115,8 @@ The job that runs the action can publish your package, so reference the action b
 
 ## Setup
 
+The action publishes with [Workload Identity](https://hex.pm/docs/workload-identity) only. It doesn't support an API key such as `HEX_API_KEY`. The hex.pm documentation explains how to set a workload identity up: [Configure a workload identity](https://hex.pm/docs/workload-identity#configure-a-workload-identity) for a package, and [Organization workload identities](https://hex.pm/docs/workload-identity#organization-workload-identities) for an organization. In short:
+
 1. **Publish the first release by hand.** A workload identity can't create a public package. Run `mix hex.publish` or `rebar3 hex publish` once with your own account.
 
 2. **Create the GitHub environment.** In the repository on GitHub, open Settings > Environments > New environment and name it `release`. Hex requires an environment for a public repository. Under "Deployment branches and tags", select "Selected branches and tags" and add the default branch, so only a push to it can run the job. Leave required reviewers out. The job runs on every push to the default branch, so reviewers would have to approve every push, also the ones that release nothing. For a person to approve each release, turn on [staged publishing](https://hex.pm/docs/workload-identity#staged-publishing) for the package on hex.pm.
@@ -126,7 +128,7 @@ The job that runs the action can publish your package, so reference the action b
    - Workflow: the workflow's filename, for example `release.yml`. It's case-sensitive
    - Environment: `release`
 
-   For a package owned by an organization on hex.pm, an organization workload identity with the `write` role that covers public packages works as well. See [Workload Identity](https://hex.pm/docs/workload-identity).
+   For a package owned by an organization on hex.pm, an organization workload identity with the `write` role that covers public packages works as well.
 
 4. **Add the workflow** from [Usage](#usage) under the filename the workload identity names.
 
@@ -148,7 +150,7 @@ The tag is created through the GitHub API with the job's token, so the checkout 
 | --- | --- | --- |
 | `build-tool` | detected | `mix` or `rebar3`. Detected from `mix.exs` or `rebar.config`. Required when the project has both |
 | `working-directory` | `.` | Directory of the project |
-| `organization` | | Hex organization whose repository the package is published to. See [Organization packages](#organization-packages) |
+| `organization` | | Rebar3 only, ignored for Mix. Hex organization whose repository the package is published to. See [Organization packages](#organization-packages) |
 | `changelog` | `CHANGELOG.md` | Path of the changelog, relative to the working directory. An empty string uses notes that GitHub generates |
 | `tag-prefix` | `v` | The tag is the prefix followed by the version |
 | `tag-message` | `Release {tag}` | Message of the annotated tag. `{tag}` and `{version}` are replaced |
@@ -188,7 +190,13 @@ The action only asks about the package, not its docs. When the package was publi
 
 ### Organization packages
 
-For a package in an organization's repository, a Mix project sets `organization` in the `package` configuration of `mix.exs`, and the action reads it from there. A Rebar3 project sets the `organization` input:
+A Mix project names the organization in `mix.exs`, and the action reads it from there. The `organization` input is ignored for Mix:
+
+```elixir
+package: [organization: "acme"]
+```
+
+Rebar3 has no project setting for the organization, so a Rebar3 project sets the `organization` input:
 
 ```yaml
       - uses: hexpm/release-action@<commit SHA>
@@ -196,7 +204,7 @@ For a package in an organization's repository, a Mix project sets `organization`
           organization: acme
 ```
 
-The action passes it on as `mix hex.publish --organization acme` or `rebar3 hex publish --repo hexpm:acme`. The organization needs a workload identity with the `write` role that covers private packages, added by an organization admin on the "Workload identities" page of the organization dashboard.
+For Rebar3 the action publishes with `rebar3 hex publish --repo hexpm:acme`. The organization needs a workload identity with the `write` role that covers private packages, added by an organization admin on the "Workload identities" page of the organization dashboard. See [Organization workload identities](https://hex.pm/docs/workload-identity#organization-workload-identities).
 
 The Hex API doesn't tell a workload identity whether a release exists, so for these packages the action exchanges the job's OIDC token for a token that fetches from the organization's repository, and asks `https://repo.hex.pm/repos/<organization>/tarballs/<name>-<version>.tar`. A dry run does this too, so it needs `id-token: write` and the workload identity for an organization package.
 
