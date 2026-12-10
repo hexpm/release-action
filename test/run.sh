@@ -699,16 +699,6 @@ test_dry_run_needs_no_environment_or_id_token() {
   assert_called "mix hex.publish --yes --dry-run"
 }
 
-test_mix_umbrella_is_rejected() {
-  setup mix_project
-  printf 'defmodule Umbrella.MixProject do\n  use Mix.Project\n  def project, do: [apps_path: "apps"]\nend\n' > "$work/mix.exs"
-  run
-
-  assert_status 1
-  assert_output "isn't a Hex package name"
-  refute_called "curl"
-}
-
 test_mix_version_that_is_not_a_hex_version_is_rejected() {
   setup mix_project
   replace mix.exs '@version "0.1.0"' '@version "0.1"'

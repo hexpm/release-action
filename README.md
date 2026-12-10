@@ -6,7 +6,7 @@ A GitHub Action that releases a Hex package when a new version lands on the defa
 2. creates the annotated tag `v<version>` on the pushed commit,
 3. creates the GitHub release `v<version>` with that version's section of `CHANGELOG.md` as its notes.
 
-The action decides from state. Each step runs only when its result doesn't exist yet: the version isn't on hex.pm, the tag doesn't exist, the GitHub release doesn't exist. A push that doesn't change the version finds all three and does nothing. A run that failed halfway can be re-run and continues at the step that failed. Publishing comes first, so a failed publish leaves no tag and no GitHub release.
+The action decides from state. Each step runs only when its result doesn't exist yet: the version isn't on hex.pm, the tag doesn't exist, the GitHub release doesn't exist. A push that doesn't change the version finds all three and does nothing. A run that failed halfway can be re-run and continues at the step that failed. Re-run the failed run and don't push a new commit instead: the tag is created on the commit of the run, so a run for a later commit would tag that commit while hex.pm has the package of the earlier one. Publishing comes first, so a failed publish leaves no tag and no GitHub release.
 
 It supports Mix and Rebar3 projects, public packages and packages in an organization's repository. The job has to run in a GitHub environment, and the action fails when it doesn't.
 
@@ -117,7 +117,7 @@ The job that runs the action can publish your package, so reference the action b
 
 1. **Publish the first release by hand.** A workload identity can't create a public package. Run `mix hex.publish` or `rebar3 hex publish` once with your own account.
 
-2. **Create the GitHub environment.** In the repository on GitHub, open Settings > Environments > New environment and name it `release`. Hex requires an environment for a public repository. Under "Deployment branches and tags", select "Selected branches and tags" and add the default branch, so only a push to it can run the job. Add required reviewers if a person should approve each release in GitHub. Leave them out for a release that needs no manual step.
+2. **Create the GitHub environment.** In the repository on GitHub, open Settings > Environments > New environment and name it `release`. Hex requires an environment for a public repository. Under "Deployment branches and tags", select "Selected branches and tags" and add the default branch, so only a push to it can run the job. Leave required reviewers out. The job runs on every push to the default branch, so reviewers would have to approve every push, also the ones that release nothing. For a person to approve each release, turn on [staged publishing](https://hex.pm/docs/workload-identity#staged-publishing) for the package on hex.pm.
 
 3. **Add the workload identity on hex.pm.** You need to be a full owner of the package and have two-factor authentication enabled. Open the package page, go to Settings > Workload identities, and fill in:
 
@@ -184,6 +184,8 @@ Every version that isn't on hex.pm gets published, pre-releases included. Don't 
 The action asks `https://hex.pm/api/packages/<name>/releases/<version>` whether the version exists. A 200 skips the publish, a 404 publishes, and any other answer fails the run before anything is done.
 
 With [staged publishing](https://hex.pm/docs/workload-identity#staged-publishing) on for the package, the publish is held until an owner approves it on hex.pm. `--wait` makes the job wait for that approval, and the tag and the GitHub release are created after it. The job fails when the staged release is rejected or expires, or when the job's `timeout-minutes` passes first, and can be re-run.
+
+The action only asks about the package, not its docs. When the package was published and the docs upload failed, a re-run skips the publish and the docs stay missing. Publish them by hand with `mix hex.publish docs` or `rebar3 hex publish docs`.
 
 ### Organization packages
 
