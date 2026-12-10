@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+
+# The publish half of the fake mix and rebar3. Creates
+# $FAKE_STATE/hex/$FAKE_PACKAGE unless the arguments have --dry-run.
+
+set -euo pipefail
+
+case " ${FAKE_FAIL:-} " in
+  *" publish "*) exit 1 ;;
+esac
+
+case " $* " in
+  *" --dry-run "*) ;;
+  *) touch "$FAKE_STATE/hex/$FAKE_PACKAGE" ;;
+esac

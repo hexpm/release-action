@@ -1,0 +1,71 @@
+name: Release Hex package
+description: >
+  Publishes a Mix or Rebar3 package to Hex, tags the commit and creates the
+  GitHub release when the project's version hasn't been released yet
+author: hexpm
+branding:
+  icon: package
+  color: purple
+
+inputs:
+  build-tool:
+    description: >
+      "mix" or "rebar3". Detected from mix.exs or rebar.config when empty
+    default: ""
+  working-directory:
+    description: Directory of the project
+    default: "."
+  organization:
+    description: >
+      Rebar3 only: Hex organization whose repository the package is published
+      to. Empty for a public package. Ignored for a Mix project, which sets
+      "organization" in the package configuration of mix.exs
+    default: ""
+  changelog:
+    description: >
+      Path of the changelog, relative to the working directory. The release
+      notes are the section under the heading that names the version. Set it to
+      an empty string to use notes that GitHub generates
+    default: CHANGELOG.md
+  tag-prefix:
+    description: The tag is this prefix followed by the version
+    default: v
+  tag-message:
+    description: >
+      Message of the annotated tag. "{tag}" and "{version}" are replaced with
+      the tag and the version
+    default: "Release {tag}"
+  dry-run:
+    description: >
+      "true" builds the package with the build tool's dry run and prints what
+      would be tagged and released, without publishing or creating anything
+    default: "false"
+
+outputs:
+  version:
+    description: Version of the project
+    value: ${{ steps.release.outputs.version }}
+  tag:
+    description: Tag of that version
+    value: ${{ steps.release.outputs.tag }}
+  released:
+    description: >
+      "true" when this run published to Hex, created the tag or created the
+      GitHub release, "false" when all three already existed or on a dry run
+    value: ${{ steps.release.outputs.released }}
+
+runs:
+  using: composite
+  steps:
+    - id: release
+      shell: bash
+      working-directory: ${{ inputs.working-directory }}
+      env:
+        BUILD_TOOL: ${{ inputs.build-tool }}
+        ORGANIZATION: ${{ inputs.organization }}
+        CHANGELOG: ${{ inputs.changelog }}
+        TAG_PREFIX: ${{ inputs.tag-prefix }}
+        TAG_MESSAGE: ${{ inputs.tag-message }}
+        DRY_RUN: ${{ inputs.dry-run }}
+        GH_TOKEN: ${{ github.token }}
+      run: '"$GITHUB_ACTION_PATH/release.sh"'

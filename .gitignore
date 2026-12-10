@@ -1,0 +1,7 @@
+_build/
+deps/
+doc/
+rebar.lock
+mix.lock
+*.tar
+erl_crash.dump

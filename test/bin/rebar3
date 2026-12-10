@@ -1,0 +1,15 @@
+#!/usr/bin/env bash
+
+# Stands in for rebar3
+
+set -euo pipefail
+
+echo "rebar3 $*" >> "$FAKE_STATE/calls"
+
+case "$1 $2" in
+  "hex publish") "$(dirname "$0")/publish" "$@" ;;
+  *)
+    echo "fake rebar3: unexpected arguments $*" >&2
+    exit 2
+    ;;
+esac

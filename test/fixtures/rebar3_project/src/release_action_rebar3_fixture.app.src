@@ -1,0 +1,8 @@
+{application, release_action_rebar3_fixture, [
+    {description, "Fixture of the release-action tests, never published"},
+    {vsn, "0.1.0"},
+    {registered, []},
+    {applications, [kernel, stdlib]},
+    {licenses, ["Apache-2.0"]},
+    {links, [{"GitHub", "https://github.com/hexpm/release-action"}]}
+]}.
