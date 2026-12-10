@@ -15,7 +15,7 @@ CHANGELOG=${CHANGELOG-CHANGELOG.md}
 TAG_PREFIX=${TAG_PREFIX-v}
 TAG_MESSAGE=${TAG_MESSAGE:-}
 DRY_RUN=${DRY_RUN:-false}
-HEX_API_URL=${HEX_API_URL:-https://hex.pm/api}
+HEX_API_URL=https://hex.pm/api
 HEX_REPO_URL=https://repo.hex.pm
 GITHUB_OUTPUT=${GITHUB_OUTPUT:-/dev/null}
 
@@ -171,20 +171,12 @@ check_public_package() {
 # fetches from the repository, the way the Hex clients fetch private packages.
 
 check_organization_package() {
-  local audience=${HEX_WORKLOAD_IDENTITY_AUDIENCE:-hexpm} expected oidc response token
+  local oidc response token
   hex_source=$HEX_REPO_URL
 
   require_oidc
 
-  expected=$(
-    curl --silent --show-error --fail --retry 3 --user-agent hexpm-release-action \
-      "$HEX_API_URL/oidc/audience" | jq --raw-output .audience
-  ) || fail "Could not reach $HEX_API_URL"
-
-  [ "$expected" = "$audience" ] ||
-    fail "$HEX_API_URL expects the OIDC audience \"$expected\", not \"$audience\""
-
-  oidc=$(oidc_token "$audience") || fail "Could not get an OIDC token from GitHub"
+  oidc=$(oidc_token hexpm) || fail "Could not get an OIDC token from GitHub"
 
   response=$(
     curl --silent --show-error --fail-with-body --request POST \

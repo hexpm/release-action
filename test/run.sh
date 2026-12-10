@@ -35,7 +35,6 @@ run() {
   output=$(
     cd "$work" &&
       env -u BUILD_TOOL -u ORGANIZATION -u CHANGELOG -u TAG_PREFIX -u TAG_MESSAGE -u DRY_RUN \
-        -u HEX_API_URL -u HEX_WORKLOAD_IDENTITY_AUDIENCE \
         PATH="$root/test/bin:$PATH" \
         FAKE_STATE="$state" \
         FAKE_PACKAGE="$package-0.1.0" \
@@ -619,16 +618,6 @@ test_organization_without_workload_identity_fails() {
   assert_status 1
   assert_output "::error::Hex gave no token that fetches from the organization acme"
   assert_output "no matching workload identity"
-  refute_changes
-}
-
-test_organization_with_another_audience_fails() {
-  setup mix_project
-  run ORGANIZATION=acme FAKE_HEX_AUDIENCE=other
-
-  assert_status 1
-  assert_output '::error::https://hex.pm/api expects the OIDC audience "other", not "hexpm"'
-  refute_called "audience=hexpm"
   refute_changes
 }
 

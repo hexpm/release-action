@@ -153,7 +153,6 @@ The tag is created through the GitHub API with the job's token, so the checkout 
 | `tag-prefix` | `v` | The tag is the prefix followed by the version |
 | `tag-message` | `Release {tag}` | Message of the annotated tag. `{tag}` and `{version}` are replaced |
 | `dry-run` | `false` | `true` builds the package with the build tool's `--dry-run` and prints what would be tagged and released. It publishes and creates nothing |
-| `github-token` | `${{ github.token }}` | Token that creates the tag and the GitHub release |
 
 ## Outputs
 

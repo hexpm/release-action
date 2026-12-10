@@ -9,7 +9,7 @@
 #     token of the fake exchange
 #   * GitHub's OIDC token endpoint: a token with the requested audience and
 #     the environment $FAKE_ENVIRONMENT
-#   * Hex's audience and token exchange endpoints
+#   * Hex's token exchange endpoint
 
 set -euo pipefail
 
@@ -48,9 +48,6 @@ case "$url" in
     [ -z "${FAKE_ENVIRONMENT:-}" ] || claims="$claims,\"environment\":\"$FAKE_ENVIRONMENT\""
     payload=$(printf '{%s}' "$claims" | base64 | tr -d '=\n' | tr '/+' '_-')
     printf '{"value":"header.%s.signature"}\n' "$payload"
-    ;;
-  https://hex.pm/api/oidc/audience)
-    printf '{"audience":"%s"}\n' "${FAKE_HEX_AUDIENCE:-hexpm}"
     ;;
   https://hex.pm/api/oauth/token)
     # The assertion has to be a token for the audience hexpm

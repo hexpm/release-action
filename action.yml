@@ -36,9 +36,6 @@ inputs:
       "true" builds the package with the build tool's dry run and prints what
       would be tagged and released, without publishing or creating anything
     default: "false"
-  github-token:
-    description: Token that creates the tag and the GitHub release
-    default: ${{ github.token }}
 
 outputs:
   version:
@@ -66,5 +63,5 @@ runs:
         TAG_PREFIX: ${{ inputs.tag-prefix }}
         TAG_MESSAGE: ${{ inputs.tag-message }}
         DRY_RUN: ${{ inputs.dry-run }}
-        GH_TOKEN: ${{ inputs.github-token }}
+        GH_TOKEN: ${{ github.token }}
       run: '"$GITHUB_ACTION_PATH/release.sh"'
