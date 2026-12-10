@@ -35,6 +35,12 @@ inputs:
       Message of the annotated tag. "{tag}" and "{version}" are replaced with
       the tag and the version
     default: "Release {tag}"
+  wait:
+    description: >
+      "true" waits for a release that hex.pm holds for approval under staged
+      publishing, and tags and creates the GitHub release after it's approved.
+      "false" tags and creates the GitHub release without waiting
+    default: "true"
   dry-run:
     description: >
       "true" builds the package with the build tool's dry run and prints what
@@ -66,6 +72,7 @@ runs:
         CHANGELOG: ${{ inputs.changelog }}
         TAG_PREFIX: ${{ inputs.tag-prefix }}
         TAG_MESSAGE: ${{ inputs.tag-message }}
+        WAIT: ${{ inputs.wait }}
         DRY_RUN: ${{ inputs.dry-run }}
         GH_TOKEN: ${{ github.token }}
       run: '"$GITHUB_ACTION_PATH/release.sh"'

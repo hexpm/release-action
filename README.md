@@ -154,6 +154,7 @@ The tag is created through the GitHub API with the job's token, so the checkout 
 | `changelog` | `CHANGELOG.md` | Path of the changelog, relative to the working directory. An empty string uses notes that GitHub generates |
 | `tag-prefix` | `v` | The tag is the prefix followed by the version |
 | `tag-message` | `Release {tag}` | Message of the annotated tag. `{tag}` and `{version}` are replaced |
+| `wait` | `true` | Wait for a release that hex.pm holds for approval. See [Hex](#hex) |
 | `dry-run` | `false` | `true` builds the package with the build tool's `--dry-run` and prints what would be tagged and released. It publishes and creates nothing |
 
 ## Outputs
@@ -184,7 +185,9 @@ Every version that isn't on hex.pm gets published, pre-releases included. Don't 
 
 The action asks `https://hex.pm/api/packages/<name>/releases/<version>` whether the version exists. A 200 skips the publish, a 404 publishes, and any other answer fails the run before anything is done.
 
-With [staged publishing](https://hex.pm/docs/workload-identity#staged-publishing) on for the package, the publish is held until an owner approves it on hex.pm. `--wait` makes the job wait for that approval, and the tag and the GitHub release are created after it. The job fails when the staged release is rejected or expires, or when the job's `timeout-minutes` passes first, and can be re-run.
+With [staged publishing](https://hex.pm/docs/workload-identity#staged-publishing) on for the package, the publish is held until an owner approves it on hex.pm. By default the action publishes with `--wait`, so the job waits for that approval and creates the tag and the GitHub release after it. The job fails when the staged release is rejected or expires, or when the job's `timeout-minutes` passes first. Set `timeout-minutes` to the longest time an approval may take, and re-run the job after approving a release it stopped waiting for.
+
+With `wait: false` the action publishes without `--wait`. The job doesn't wait, and it creates the tag and the GitHub release while hex.pm still holds the release. A rejected release then leaves a tag and a GitHub release for a version that isn't on hex.pm, and until the release is approved a later push fails at the publish step, because hex.pm refuses a version that's being published. Without staged publishing the input changes nothing.
 
 The action only asks about the package, not its docs. When the package was published and the docs upload failed, a re-run skips the publish and the docs stay missing. Publish them by hand with `mix hex.publish docs` or `rebar3 hex publish docs`.
 
