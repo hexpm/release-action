@@ -53,7 +53,7 @@ jobs:
           otp-version: "28"
           elixir-version: "1.20"
 
-      - uses: hexpm/release-action@<commit SHA>
+      - uses: hexpm/release-action@5d8fc8067d9fcfa24516c0e051dbc170ac435fbd # v1.0.0
 ```
 
 The action runs `mix deps.get` and `mix hex.publish --yes --wait`, and only when the version isn't on hex.pm yet. `mix hex.publish` builds the docs with `mix docs`, so the project needs `ex_doc` or its own `docs` task.
@@ -96,7 +96,7 @@ jobs:
           rebar3-version: "3.28.0"
           install-hex: false
 
-      - uses: hexpm/release-action@<commit SHA>
+      - uses: hexpm/release-action@5d8fc8067d9fcfa24516c0e051dbc170ac435fbd # v1.0.0
 ```
 
 The action runs `rebar3 hex publish --repo hexpm --yes --wait`. The project's `rebar.config` must have `rebar3_hex` 7.5 or later in `project_plugins`, and a docs provider if the docs should be published:
@@ -111,7 +111,7 @@ The action doesn't check for the plugin. Without it `rebar3 hex publish` fails w
 
 ### Pin the action by commit SHA
 
-The job that runs the action can publish your package, so reference the action by a full commit SHA, `hexpm/release-action@<40 hex characters>`, and not by a tag or a branch. A tag can be moved to other code, a commit SHA can't. Add the version as a comment after the SHA, as the examples do for the other actions, so Dependabot can update both.
+Every action and process in a job with `id-token: write` can request the job's OIDC token. The job can publish your package, so reference every action by a full commit SHA, and not by a tag or a branch. A tag can be moved to other code, a commit SHA can't. Add the version as a comment after the SHA, as the examples do, so Dependabot can update both in your workflow.
 
 ## Setup
 
@@ -119,7 +119,7 @@ The action publishes with [Workload Identity](https://hex.pm/docs/workload-ident
 
 1. **Publish the first release by hand.** A workload identity can't create a public package. Run `mix hex.publish` or `rebar3 hex publish` once with your own account.
 
-2. **Create the GitHub environment.** In the repository on GitHub, open Settings > Environments > New environment and name it `release`. Hex requires an environment for a public repository. Under "Deployment branches and tags", select "Selected branches and tags" and add the default branch, so only a push to it can run the job. Leave required reviewers out. The job runs on every push to the default branch, so reviewers would have to approve every push, also the ones that release nothing. For a person to approve each release, turn on [staged publishing](https://hex.pm/docs/workload-identity#staged-publishing) for the package on hex.pm.
+2. **Create the GitHub environment.** In the repository on GitHub, open Settings > Environments > New environment and name it `release`. Hex requires an environment for a public repository. Under "Deployment branches and tags", select "Selected branches and tags" and add the default branch, so only a push to it can run the job. With [staged publishing](https://hex.pm/docs/workload-identity#staged-publishing) enabled, leave required reviewers out and approve each release on hex.pm. Without staged publishing, add required reviewers if a person should approve releases, but they have to approve every push to the default branch, also the ones that release nothing.
 
 3. **Add the workload identity on hex.pm.** You need to be a full owner of the package and have two-factor authentication enabled. Open the package page, go to Settings > Workload identities, and fill in:
 
@@ -202,7 +202,7 @@ package: [organization: "acme"]
 Rebar3 has no project setting for the organization, so a Rebar3 project sets the `organization` input:
 
 ```yaml
-      - uses: hexpm/release-action@<commit SHA>
+      - uses: hexpm/release-action@5d8fc8067d9fcfa24516c0e051dbc170ac435fbd # v1.0.0
         with:
           organization: acme
 ```
