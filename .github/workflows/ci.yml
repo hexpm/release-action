@@ -20,7 +20,7 @@ jobs:
           persist-credentials: false
 
       - name: Run shellcheck
-        run: shellcheck release.sh test/run.sh test/bin/*
+        run: shellcheck release.sh .github/draft-release.sh test/run.sh test/bin/*
 
   test:
     name: Test

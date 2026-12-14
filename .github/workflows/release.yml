@@ -1,6 +1,9 @@
 name: Release
 
 on:
+  push:
+    branches: [main]
+    paths: [CHANGELOG.md]
   release:
     types: [released]
 
@@ -8,8 +11,28 @@ permissions:
   contents: read
 
 jobs:
+  draft:
+    name: Draft the release
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write # create the draft release
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Draft the release from the changelog
+        env:
+          GH_TOKEN: ${{ github.token }}
+          BEFORE: ${{ github.event.before }}
+        run: .github/draft-release.sh
+
   major-tag:
     name: Move the major version tag
+    if: github.event_name == 'release'
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:

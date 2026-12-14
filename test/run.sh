@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 
-# Runs release.sh against the fixture projects with the fake gh, curl, mix and
-# rebar3 in test/bin. The versions are read with the real elixir and erl.
+# Runs the release scripts with the fake gh, curl, mix and rebar3 in test/bin.
+# The versions are read with the real elixir and erl.
 #
 #   test/run.sh            runs every test
 #   test/run.sh PATTERN    runs the tests whose name contains PATTERN
@@ -55,7 +55,7 @@ run() {
 
 flunk() {
   echo "    $1"
-  echo "    output of release.sh:"
+  echo "    script output:"
   echo "      ${output//$'\n'/$'\n'      }"
   echo "    calls:"
   sed 's/^/      /' "$state/calls"
@@ -118,6 +118,107 @@ existing_tag() {
 
 existing_release() {
   mkdir "$state/releases/$1"
+}
+
+setup_draft() {
+  setup mix_project
+  git -C "$work" init -q
+  echo "# Changelog" > "$work/CHANGELOG.md"
+  git -C "$work" add CHANGELOG.md
+  before=$(git -C "$work" write-tree)
+  cp "$root/test/fixtures/mix_project/CHANGELOG.md" "$work/"
+}
+
+run_draft() {
+  set +e
+  output=$(
+    cd "$work" &&
+      env PATH="$root/test/bin:$PATH" FAKE_STATE="$state" \
+        GITHUB_REPOSITORY=hexpm/example GITHUB_SHA=$sha BEFORE="$before" \
+        RUNNER_TEMP="$tmp" "$@" "$root/.github/draft-release.sh" 2>&1
+  )
+  status=$?
+  set -e
+}
+
+test_draft_release_from_the_first_changelog_section() {
+  setup_draft
+  run_draft
+
+  assert_status 0
+  assert_called "release create v0.1.0 --repo hexpm/example --draft --title v0.1.0 --target $sha --notes-file"
+  assert_file "$state/releases/v0.1.0/notes" "### Enhancements
+
+* Add the first feature
+
+### Bug fixes
+
+* Fix the first bug"
+  refute_exists "$state/tags/v0.1.0"
+
+  echo "Edited notes" > "$state/releases/v0.1.0/notes"
+  run_draft
+  assert_status 0
+  assert_file "$state/releases/v0.1.0/notes" "Edited notes"
+}
+
+test_draft_skips_existing_tag() {
+  setup_draft
+  git -C "$work" tag v0.1.0 "$before"
+  run_draft
+
+  assert_status 0
+  refute_changes
+}
+
+test_draft_skips_edits_to_existing_versions() {
+  setup_draft
+  git -C "$work" add CHANGELOG.md
+  before=$(git -C "$work" write-tree)
+  echo "* Another change" >> "$work/CHANGELOG.md"
+  run_draft
+
+  assert_status 0
+  refute_changes
+}
+
+test_draft_skips_prereleases() {
+  setup_draft
+  replace CHANGELOG.md v0.1.0 v0.1.0-rc.1
+  run_draft
+
+  assert_status 0
+  refute_changes
+}
+
+test_draft_rejects_empty_notes() {
+  setup_draft
+  printf '## v1.2.3\n\n## v1.2.2\n\n* Earlier release\n' > "$work/CHANGELOG.md"
+  run_draft
+
+  assert_status 1
+  assert_output "The changelog section for v1.2.3 is empty"
+  refute_changes
+}
+
+test_draft_when_notes_are_added_to_an_empty_section() {
+  setup_draft
+  printf '## v1.2.3\n\n' > "$work/CHANGELOG.md"
+  git -C "$work" add CHANGELOG.md
+  before=$(git -C "$work" write-tree)
+  echo "* A new feature" >> "$work/CHANGELOG.md"
+  run_draft
+
+  assert_status 0
+  assert_file "$state/releases/v1.2.3/notes" "* A new feature"
+}
+
+test_draft_fails_when_listing_releases_fails() {
+  setup_draft
+  run_draft FAKE_FAIL=list
+
+  assert_status 1
+  refute_changes
 }
 
 test_mix_releases_a_new_version() {
