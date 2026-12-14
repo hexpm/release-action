@@ -233,13 +233,9 @@ Releases of the action are tagged `v1.0.0`, `v1.1.0` and so on, and listed in th
 
 ### Releasing the action
 
-1. Add a section for the version to [CHANGELOG.md](CHANGELOG.md) and merge it to `main`.
+1. Add a section headed `## v1.1.0` for the new version at the top of [CHANGELOG.md](CHANGELOG.md) and merge it to `main`. The [Release workflow](.github/workflows/release.yml) creates a draft for that commit with the section as its notes. It leaves existing drafts, releases and tags unchanged.
 
-2. Create the GitHub release, which also creates the tag on `main`, with the changelog section as its notes:
-
-   ```
-   $ gh release create v1.1.0 --title v1.1.0 --target main --notes-file notes.md
-   ```
+2. Edit the draft under [Releases](https://github.com/hexpm/release-action/releases), review the notes, select **Publish this Action to the GitHub Marketplace**, choose the category and click **Publish release**.
 
 3. The [Release workflow](.github/workflows/release.yml) then points the major version tag, `v1` for `v1.1.0`, to the release. It doesn't run for a pre-release.
 
@@ -247,7 +243,7 @@ Releases of the action are tagged `v1.0.0`, `v1.1.0` and so on, and listed in th
 
 ```
 $ test/run.sh
-$ shellcheck release.sh test/run.sh test/bin/*
+$ shellcheck release.sh .github/draft-release.sh test/run.sh test/bin/*
 ```
 
 `test/run.sh` runs `release.sh` against the projects in `test/fixtures` with the fake `gh`, `curl`, `mix` and `rebar3` in `test/bin`, which keep the state of hex.pm and GitHub in files. The versions are read with the real `elixir` and `erl`, so both need to be installed, and `jq`. CI also runs the action with `dry-run: true` on both fixtures with the real tools.

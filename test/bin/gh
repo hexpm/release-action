@@ -42,6 +42,12 @@ get() {
 }
 
 case "$1 $2 $3" in
+  "api --paginate repos/$GITHUB_REPOSITORY/releases")
+    ! fails list || exit 1
+    for release in "$FAKE_STATE/releases/"*; do
+      [ ! -d "$release" ] || echo "${release##*/}"
+    done
+    ;;
   "api --include repos/$GITHUB_REPOSITORY/git/ref/tags/"*)
     get "$FAKE_STATE/tags/${3##*/}"
     ;;
@@ -80,7 +86,7 @@ case "$1 $2 $3" in
     tag=$3
     shift 3
 
-    if [ ! -e "$FAKE_STATE/tags/$tag" ]; then
+    if [[ " $* " != *" --draft "* ]] && [ ! -e "$FAKE_STATE/tags/$tag" ]; then
       echo "fake gh: tag $tag doesn't exist" >&2
       exit 1
     fi
