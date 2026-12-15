@@ -331,6 +331,12 @@ tag="$TAG_PREFIX$version"
 [[ "$organization" =~ ^[a-z0-9_]*$ ]] ||
   fail "The organization \"$organization\" isn't a Hex organization name"
 
+# A run for a pushed tag releases the version that the tag names
+
+if [ "${GITHUB_REF_TYPE:-}" = tag ] && [ "$GITHUB_REF_NAME" != "$tag" ]; then
+  fail "The workflow runs for the tag $GITHUB_REF_NAME, but the version of $name is $version, whose tag is $tag"
+fi
+
 {
   echo "version=$version"
   echo "tag=$tag"
