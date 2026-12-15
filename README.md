@@ -1,6 +1,6 @@
 # release-action
 
-A GitHub Action that releases a Hex package when a new version lands on the default branch. Merge a pull request that bumps the version in `mix.exs` or `src/<app>.app.src` and updates the changelog, and the action:
+A GitHub Action that releases a Hex package when a new version lands on the default branch, or when you push the version's tag. Merge a pull request that bumps the version in `mix.exs` or `src/<app>.app.src` and updates the changelog, and the action:
 
 1. publishes the package and its docs to hex.pm with [Workload Identity](https://hex.pm/docs/workload-identity), without a stored key,
 2. creates the annotated tag `v<version>` on the pushed commit,
@@ -109,6 +109,23 @@ The action runs `rebar3 hex publish --repo hexpm --yes --wait`. The project's `r
 
 The action doesn't check for the plugin. Without it `rebar3 hex publish` fails with an unknown command before anything is published or tagged. A docs provider that needs Elixir, such as `rebar3_ex_doc` with some configurations, needs `elixir-version` in the `setup-beam` step.
 
+### Release on a tag push
+
+The workflow can run when you push the version's tag instead, for example when you tag releases yourself or with [git_ops](https://github.com/zachdaniel/git_ops). Change the trigger of the workflow above and leave the rest as it is:
+
+```yaml
+on:
+  push:
+    tags:
+      - "v*"
+```
+
+The tag exists already, so the action publishes the package and creates the GitHub release, and doesn't tag. It fails before it publishes when the pushed tag isn't the tag of the project's version, which is `tag-prefix` followed by the version, so a tag pushed before the version was bumped publishes nothing.
+
+The GitHub environment has to allow the tag. Under "Deployment branches and tags", add a rule of the type "Tag" with the pattern `v*`, in place of the default branch. Anyone who can push a tag can then start a release, where a branch push releases only what the default branch's protection let in. To limit who can create release tags, add a tag ruleset under Settings > Rules > Rulesets that targets `v*` and restricts creations. Required reviewers on the environment approve only tag pushes, so each approval is for a release.
+
+The tag exists before anything is published, so a failed publish or a rejected staged release leaves a tag for a version that isn't on hex.pm. Re-run the job after fixing the cause, or delete the tag and push it again on a fixed commit.
+
 ### Pin the action by commit SHA
 
 Every action and process in a job with `id-token: write` can request the job's OIDC token. The job can publish your package, so reference every action by a full commit SHA, and not by a tag or a branch. A tag can be moved to other code, a commit SHA can't. Add the version as a comment after the SHA, as the examples do, so Dependabot can update both in your workflow.
@@ -119,7 +136,7 @@ The action publishes with [Workload Identity](https://hex.pm/docs/workload-ident
 
 1. **Publish the first release by hand.** A workload identity can't create a public package. Run `mix hex.publish` or `rebar3 hex publish` once with your own account.
 
-2. **Create the GitHub environment.** In the repository on GitHub, open Settings > Environments > New environment and name it `release`. Hex requires an environment for a public repository. Under "Deployment branches and tags", select "Selected branches and tags" and add the default branch, so only a push to it can run the job. With [staged publishing](https://hex.pm/docs/workload-identity#staged-publishing) enabled, leave required reviewers out and approve each release on hex.pm. Without staged publishing, add required reviewers if a person should approve releases, but they have to approve every push to the default branch, also the ones that release nothing.
+2. **Create the GitHub environment.** In the repository on GitHub, open Settings > Environments > New environment and name it `release`. Hex requires an environment for a public repository. Under "Deployment branches and tags", select "Selected branches and tags" and add the default branch, so only a push to it can run the job. For a workflow that runs on a tag push, add the tag pattern instead, see [Release on a tag push](#release-on-a-tag-push). With [staged publishing](https://hex.pm/docs/workload-identity#staged-publishing) enabled, leave required reviewers out and approve each release on hex.pm. Without staged publishing, add required reviewers if a person should approve releases, but they have to approve every push to the default branch, also the ones that release nothing.
 
 3. **Add the workload identity on hex.pm.** You need to be a full owner of the package and have two-factor authentication enabled. Open the package page, go to Settings > Workload identities, and fill in:
 
@@ -213,11 +230,11 @@ The Hex API doesn't tell a workload identity whether a release exists, so for th
 
 ### Tag
 
-The tag is annotated and points to the commit that triggered the workflow (`GITHUB_SHA`). Its tagger is the user who triggered the workflow (`GITHUB_ACTOR`), for a merged pull request the user who merged it, with their GitHub noreply address. The tag isn't signed.
+The tag is annotated and points to the commit that triggered the workflow (`GITHUB_SHA`). Its tagger is the user who triggered the workflow (`GITHUB_ACTOR`), for a merged pull request the user who merged it, with their GitHub noreply address. The tag isn't signed. On a tag push the tag exists already and the action leaves it as it is.
 
 ### Release notes
 
-The notes are the lines under the changelog heading that names the version, up to the next heading of the same or a higher level. The heading can have any level and these forms: `## v1.2.0`, `## 1.2.0`, `## [1.2.0]`, each optionally followed by more text such as ` (2026-12-10)` or ` - 2026-12-10`, or the tag itself for another `tag-prefix`.
+The notes are the lines under the changelog heading that names the version, up to the next heading of the same or a higher level. The heading can have any level and these forms: `## v1.2.0`, `## 1.2.0`, `## [1.2.0]`, `## [v1.2.0](<compare URL>)` as git_ops writes it, each optionally followed by more text such as ` (2026-12-10)` or ` - 2026-12-10`, or the tag itself for another `tag-prefix`.
 
 When the changelog file doesn't exist, or has no section with content for the version, the run fails before it publishes, so a release never goes out without its notes. Add the section and push again. To release without a changelog, set `changelog: ""` and GitHub generates the notes from the merged pull requests.
 

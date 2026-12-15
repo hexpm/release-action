@@ -35,6 +35,7 @@ run() {
   output=$(
     cd "$work" &&
       env -u BUILD_TOOL -u ORGANIZATION -u CHANGELOG -u TAG_PREFIX -u TAG_MESSAGE -u WAIT -u DRY_RUN \
+        -u GITHUB_REF_TYPE -u GITHUB_REF_NAME \
         PATH="$root/test/bin:$PATH" \
         FAKE_STATE="$state" \
         FAKE_PACKAGE="$package-0.1.0" \
@@ -360,6 +361,65 @@ test_existing_tag_without_hex_release_is_published() {
   assert_exists "$state/releases/v0.1.0"
 }
 
+test_tag_push_releases_the_tagged_version() {
+  setup mix_project
+  existing_tag v0.1.0
+  run GITHUB_REF_TYPE=tag GITHUB_REF_NAME=v0.1.0
+
+  assert_status 0
+  assert_called "mix hex.publish --yes --wait"
+  assert_output "The tag v0.1.0 already exists"
+  refute_called "--method POST"
+  assert_file "$state/releases/v0.1.0/notes" "### Enhancements
+
+* Add the first feature
+
+### Bug fixes
+
+* Fix the first bug"
+  assert_result released=true
+}
+
+test_tag_push_for_another_version_fails() {
+  setup mix_project
+  existing_tag v0.2.0
+  run GITHUB_REF_TYPE=tag GITHUB_REF_NAME=v0.2.0
+
+  assert_status 1
+  assert_output "::error::The workflow runs for the tag v0.2.0, but the version of $package is 0.1.0, whose tag is v0.1.0"
+  refute_called "curl"
+  refute_changes
+}
+
+test_tag_push_with_tag_prefix() {
+  setup mix_project
+  printf '## fixture-0.1.0\n\n* One\n' > "$work/CHANGELOG.md"
+  existing_tag fixture-0.1.0
+  run TAG_PREFIX=fixture- GITHUB_REF_TYPE=tag GITHUB_REF_NAME=fixture-0.1.0
+
+  assert_status 0
+  assert_called "mix hex.publish"
+  assert_exists "$state/releases/fixture-0.1.0/notes"
+}
+
+test_tag_push_dry_run_checks_the_tag() {
+  setup mix_project
+  run DRY_RUN=true GITHUB_REF_TYPE=tag GITHUB_REF_NAME=v0.2.0
+
+  assert_status 1
+  assert_output "::error::The workflow runs for the tag v0.2.0"
+  refute_called "publish"
+}
+
+test_branch_push_ignores_the_ref_name() {
+  setup mix_project
+  run GITHUB_REF_TYPE=branch GITHUB_REF_NAME=main
+
+  assert_status 0
+  assert_exists "$state/tags/v0.1.0"
+  assert_exists "$state/releases/v0.1.0"
+}
+
 test_fails_when_hex_answers_with_an_error() {
   setup mix_project
   run FAKE_HEX_STATUS=500
@@ -489,6 +549,29 @@ test_changelog_heading_in_brackets_with_a_date() {
 
 [0.1.0]: https://example.com/compare/v0.0.1...v0.1.0
 EOF
+}
+
+test_changelog_heading_from_git_ops() {
+  changelog_test "### Bug Fixes:
+
+* One" << 'EOF2'
+# Change Log
+
+<!-- changelog -->
+
+## [v0.1.0](https://github.com/hexpm/example/compare/v0.0.1...v0.1.0) (2026-12-10)
+
+
+
+
+### Bug Fixes:
+
+* One
+
+## [v0.0.1](https://github.com/hexpm/example/compare/v0.0.0...v0.0.1) (2026-12-01)
+
+* Zero
+EOF2
 }
 
 test_changelog_section_at_the_end_of_the_file() {
