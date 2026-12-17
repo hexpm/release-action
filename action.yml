@@ -35,6 +35,16 @@ inputs:
       Message of the annotated tag. "{tag}" and "{version}" are replaced with
       the tag and the version
     default: "Release {tag}"
+  tag:
+    description: >
+      "true" creates the annotated tag when it doesn't exist. "false" doesn't
+      tag, and a GitHub release then needs a tag that exists already
+    default: "true"
+  github-release:
+    description: >
+      "true" creates the GitHub release when it doesn't exist. "false" doesn't
+      create it and doesn't read the changelog
+    default: "true"
   wait:
     description: >
       "true" waits for a release that hex.pm holds for approval under staged
@@ -57,7 +67,8 @@ outputs:
   released:
     description: >
       "true" when this run published to Hex, created the tag or created the
-      GitHub release, "false" when all three already existed or on a dry run
+      GitHub release, "false" when the package version and what the tag and
+      github-release inputs ask for already existed, or on a dry run
     value: ${{ steps.release.outputs.released }}
 
 runs:
@@ -72,6 +83,8 @@ runs:
         CHANGELOG: ${{ inputs.changelog }}
         TAG_PREFIX: ${{ inputs.tag-prefix }}
         TAG_MESSAGE: ${{ inputs.tag-message }}
+        CREATE_TAG: ${{ inputs.tag }}
+        CREATE_RELEASE: ${{ inputs.github-release }}
         WAIT: ${{ inputs.wait }}
         DRY_RUN: ${{ inputs.dry-run }}
         GH_TOKEN: ${{ github.token }}
