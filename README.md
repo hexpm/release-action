@@ -8,7 +8,7 @@ A GitHub Action that releases a Hex package when a new version lands on the defa
 
 The action decides from state. Each step runs only when its result doesn't exist yet: the version isn't on hex.pm, the tag doesn't exist, the GitHub release doesn't exist. A push that doesn't change the version finds all three and does nothing. A run that failed halfway can be re-run and continues at the step that failed. Re-run the failed run and don't push a new commit instead: the tag is created on the commit of the run, so a run for a later commit would tag that commit while hex.pm has the package of the earlier one. Publishing comes first, so a failed publish leaves no tag and no GitHub release.
 
-It supports Mix and Rebar3 projects, public packages and packages in an organization's repository. The job has to run in a GitHub environment, and the action fails when it doesn't.
+It supports Mix and Rebar3 projects, public packages and packages in an organization's repository. The job has to run in a GitHub environment, and the action fails when it doesn't. Tagging and the GitHub release can be turned off, see [Publish only](#publish-only).
 
 ## Usage
 
@@ -126,6 +126,21 @@ The GitHub environment has to allow the tag. Under "Deployment branches and tags
 
 The tag exists before anything is published, so a failed publish or a rejected staged release leaves a tag for a version that isn't on hex.pm. Re-run the job after fixing the cause, or delete the tag and push it again on a fixed commit.
 
+### Publish only
+
+Set `tag` and `github-release` to `false` and the action only publishes to Hex. It doesn't read or create a tag or a GitHub release, and doesn't read the changelog:
+
+```yaml
+      - uses: hexpm/release-action@5d8fc8067d9fcfa24516c0e051dbc170ac435fbd # v1.0.0
+        with:
+          tag: false
+          github-release: false
+```
+
+The job then needs `contents: read` in place of `contents: write`. The GitHub environment and Workload Identity are still required.
+
+Either input can be turned off alone. With `github-release: false` the action publishes and tags. With `tag: false` it publishes and creates the GitHub release for a tag that exists already, as on a tag push, and fails before it publishes when the tag doesn't exist.
+
 ### Pin the action by commit SHA
 
 Every action and process in a job with `id-token: write` can request the job's OIDC token. The job can publish your package, so reference every action by a full commit SHA, and not by a tag or a branch. A tag can be moved to other code, a commit SHA can't. Add the version as a comment after the SHA, as the examples do, so Dependabot can update both in your workflow.
@@ -155,7 +170,7 @@ Requirements of the job:
 - Hex 2.7 or later for Mix, which `setup-beam` installs by default, or `rebar3_hex` 7.5 or later for Rebar3.
 - No Hex credential: no `HEX_API_KEY`, no `mix hex.organization auth` key, no `mix hex.user auth` session. The clients only use Workload Identity when none is configured, and a leftover key publishes under that key. A run that used Workload Identity prints "Authenticated with Workload Identity".
 - A `push` trigger. Hex rejects OIDC tokens from `pull_request_target` and `workflow_run` workflows.
-- `permissions: contents: write` and `id-token: write` on the job.
+- `permissions: contents: write` and `id-token: write` on the job. `contents: read` is enough with `tag: false` and `github-release: false`.
 - `environment:` on the job. See [Environment](#environment).
 - `curl` and `jq`, which GitHub's runners have.
 
@@ -171,6 +186,8 @@ The tag is created through the GitHub API with the job's token, so the checkout 
 | `changelog` | `CHANGELOG.md` | Path of the changelog, relative to the working directory. An empty string uses notes that GitHub generates |
 | `tag-prefix` | `v` | The tag is the prefix followed by the version |
 | `tag-message` | `Release {tag}` | Message of the annotated tag. `{tag}` and `{version}` are replaced |
+| `tag` | `true` | `false` doesn't create the tag. See [Publish only](#publish-only) |
+| `github-release` | `true` | `false` doesn't create the GitHub release and doesn't read the changelog. See [Publish only](#publish-only) |
 | `wait` | `true` | Wait for a release that hex.pm holds for approval. See [Hex](#hex) |
 | `dry-run` | `false` | `true` builds the package with the build tool's `--dry-run` and prints what would be tagged and released. It publishes and creates nothing |
 
@@ -180,7 +197,7 @@ The tag is created through the GitHub API with the job's token, so the checkout 
 | --- | --- |
 | `version` | Version of the project, for example `1.2.0` |
 | `tag` | Tag of that version, for example `v1.2.0` |
-| `released` | `true` when this run published to Hex, created the tag or created the GitHub release. `false` when all three existed already, and on a dry run |
+| `released` | `true` when this run published to Hex, created the tag or created the GitHub release. `false` when the version on hex.pm and the tag and the GitHub release that the `tag` and `github-release` inputs ask for existed already, and on a dry run |
 
 ## Behavior
 
@@ -238,7 +255,7 @@ The notes are the lines under the changelog heading that names the version, up t
 
 When the changelog file doesn't exist, or has no section with content for the version, the run fails before it publishes, so a release never goes out without its notes. Add the section and push again. To release without a changelog, set `changelog: ""` and GitHub generates the notes from the merged pull requests.
 
-The changelog is only read when the GitHub release doesn't exist yet.
+The changelog is only read when the GitHub release doesn't exist yet, and not with `github-release: false`.
 
 ### Adopting the action in an existing repository
 

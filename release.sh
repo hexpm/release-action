@@ -2,11 +2,13 @@
 
 # Releases the Hex package in the current directory when its version isn't
 # released yet: publishes it to Hex, tags the commit and creates the GitHub
-# release. Each step is skipped when its result already exists.
+# release. Each step is skipped when its result already exists, and tagging
+# and the GitHub release when CREATE_TAG or CREATE_RELEASE isn't true.
 #
-# Reads BUILD_TOOL, ORGANIZATION, CHANGELOG, TAG_PREFIX, TAG_MESSAGE, WAIT and
-# DRY_RUN, and the GITHUB_* , ACTIONS_ID_TOKEN_REQUEST_* and RUNNER_TEMP
-# variables that GitHub Actions sets. gh reads its token from GH_TOKEN.
+# Reads BUILD_TOOL, ORGANIZATION, CHANGELOG, TAG_PREFIX, TAG_MESSAGE,
+# CREATE_TAG, CREATE_RELEASE, WAIT and DRY_RUN, and the GITHUB_* ,
+# ACTIONS_ID_TOKEN_REQUEST_* and RUNNER_TEMP variables that GitHub Actions
+# sets. gh reads its token from GH_TOKEN.
 
 set -euo pipefail
 
@@ -14,6 +16,8 @@ BUILD_TOOL=${BUILD_TOOL:-}
 CHANGELOG=${CHANGELOG-CHANGELOG.md}
 TAG_PREFIX=${TAG_PREFIX-v}
 TAG_MESSAGE=${TAG_MESSAGE:-}
+CREATE_TAG=${CREATE_TAG:-true}
+CREATE_RELEASE=${CREATE_RELEASE:-true}
 WAIT=${WAIT:-true}
 DRY_RUN=${DRY_RUN:-false}
 HEX_API_URL=https://hex.pm/api
@@ -363,16 +367,34 @@ else
 fi
 
 exists published "$hex_status" "$hex_source" "$name $version"
-exists tagged "$(github_status "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag")" GitHub "the tag $tag"
-exists released "$(github_status "repos/$GITHUB_REPOSITORY/releases/tags/$tag")" GitHub "the release $tag"
 
-if [ "$published" = true ] && [ "$tagged" = true ] && [ "$released" = true ]; then
-  echo "$name $version is on Hex, and the tag and the GitHub release $tag exist. Nothing to release"
+# The GitHub release needs the tag, also when the action doesn't create it
+
+if [ "$CREATE_TAG" = true ] || [ "$CREATE_RELEASE" = true ]; then
+  exists tagged "$(github_status "repos/$GITHUB_REPOSITORY/git/ref/tags/$tag")" GitHub "the tag $tag"
+fi
+
+if [ "$CREATE_RELEASE" = true ]; then
+  exists released "$(github_status "repos/$GITHUB_REPOSITORY/releases/tags/$tag")" GitHub "the release $tag"
+fi
+
+[ "$CREATE_TAG" = true ] && [ "$tagged" = false ] && needs_tag=true || needs_tag=false
+[ "$CREATE_RELEASE" = true ] && [ "$released" = false ] && needs_release=true || needs_release=false
+
+if [ "$published" = true ] && [ "$needs_tag" = false ] && [ "$needs_release" = false ]; then
+  summary="$name $version is on Hex"
+  [ "$CREATE_TAG" != true ] || summary+=", the tag $tag exists"
+  [ "$CREATE_RELEASE" != true ] || summary+=", the GitHub release $tag exists"
+  echo "$summary. Nothing to release"
   echo "released=false" >> "$GITHUB_OUTPUT"
   exit 0
 fi
 
-if [ "$released" = false ] && [ -n "$CHANGELOG" ]; then
+if [ "$needs_release" = true ] && [ "$tagged" = false ] && [ "$needs_tag" = false ]; then
+  fail "The tag $tag doesn't exist, and the GitHub release needs it. Set the tag input to true, push the tag, or set the github-release input to false"
+fi
+
+if [ "$needs_release" = true ] && [ -n "$CHANGELOG" ]; then
   [ -e "$CHANGELOG" ] ||
     fail "$CHANGELOG doesn't exist. Set the changelog input to its path, or to an empty string to use notes that GitHub generates"
 
@@ -388,8 +410,8 @@ if [ "$DRY_RUN" = true ]; then
     publish --dry-run
   fi
 
-  [ "$tagged" = true ] || echo "Dry run: would tag $GITHUB_SHA as $tag"
-  [ "$released" = true ] || echo "Dry run: would create the GitHub release $tag"
+  [ "$needs_tag" = false ] || echo "Dry run: would tag $GITHUB_SHA as $tag"
+  [ "$needs_release" = false ] || echo "Dry run: would create the GitHub release $tag"
   echo "released=false" >> "$GITHUB_OUTPUT"
   exit 0
 fi
@@ -406,18 +428,18 @@ else
   fi
 fi
 
-if [ "$tagged" = true ]; then
-  echo "The tag $tag already exists"
-else
+if [ "$needs_tag" = true ]; then
   echo "Tagging $GITHUB_SHA as $tag"
   create_tag
+elif [ "$CREATE_TAG" = true ]; then
+  echo "The tag $tag already exists"
 fi
 
-if [ "$released" = true ]; then
-  echo "The GitHub release $tag already exists"
-else
+if [ "$needs_release" = true ]; then
   echo "Creating the GitHub release $tag"
   create_release
+elif [ "$CREATE_RELEASE" = true ]; then
+  echo "The GitHub release $tag already exists"
 fi
 
 echo "released=true" >> "$GITHUB_OUTPUT"

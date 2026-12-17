@@ -34,7 +34,7 @@ run() {
   set +e
   output=$(
     cd "$work" &&
-      env -u BUILD_TOOL -u ORGANIZATION -u CHANGELOG -u TAG_PREFIX -u TAG_MESSAGE -u WAIT -u DRY_RUN \
+      env -u BUILD_TOOL -u ORGANIZATION -u CHANGELOG -u TAG_PREFIX -u TAG_MESSAGE -u CREATE_TAG -u CREATE_RELEASE -u WAIT -u DRY_RUN \
         -u GITHUB_REF_TYPE -u GITHUB_REF_NAME \
         PATH="$root/test/bin:$PATH" \
         FAKE_STATE="$state" \
@@ -71,6 +71,13 @@ assert_output() {
   case "$output" in
     *"$1"*) ;;
     *) flunk "expected the output to contain: $1" ;;
+  esac
+}
+
+refute_output() {
+  case "$output" in
+    *"$1"*) flunk "expected the output not to contain: $1" ;;
+    *) ;;
   esac
 }
 
@@ -418,6 +425,90 @@ test_branch_push_ignores_the_ref_name() {
   assert_status 0
   assert_exists "$state/tags/v0.1.0"
   assert_exists "$state/releases/v0.1.0"
+}
+
+test_publish_only() {
+  setup mix_project
+  rm "$work/CHANGELOG.md"
+  run CREATE_TAG=false CREATE_RELEASE=false
+
+  assert_status 0
+  assert_called "mix hex.publish --yes --wait"
+  assert_exists "$state/hex/$package-0.1.0"
+  refute_called "gh "
+  refute_exists "$state/tags/v0.1.0"
+  refute_exists "$state/releases/v0.1.0"
+  assert_result released=true
+}
+
+test_publish_only_does_nothing_when_the_version_is_on_hex() {
+  setup mix_project
+  touch "$state/hex/$package-0.1.0"
+  run CREATE_TAG=false CREATE_RELEASE=false
+
+  assert_status 0
+  assert_output "$package 0.1.0 is on Hex. Nothing to release"
+  refute_changes
+  refute_called "gh "
+  assert_result released=false
+}
+
+test_publish_only_dry_run() {
+  setup mix_project
+  run DRY_RUN=true CREATE_TAG=false CREATE_RELEASE=false
+
+  assert_status 0
+  assert_called "mix hex.publish --yes --dry-run"
+  refute_called "gh "
+  case "$output" in
+    *"would tag"* | *"would create"*) flunk "expected no tag or release in the dry run" ;;
+  esac
+}
+
+test_tag_without_github_release() {
+  setup mix_project
+  rm "$work/CHANGELOG.md"
+  run CREATE_RELEASE=false
+
+  assert_status 0
+  assert_called "mix hex.publish"
+  assert_exists "$state/tags/v0.1.0"
+  refute_called "releases/tags"
+  refute_called "release create"
+  assert_result released=true
+}
+
+test_github_release_without_tag_uses_the_existing_tag() {
+  setup mix_project
+  existing_tag v0.1.0
+  run CREATE_TAG=false
+
+  assert_status 0
+  assert_called "mix hex.publish"
+  refute_called "--method POST"
+  refute_output "The tag v0.1.0 already exists"
+  assert_exists "$state/releases/v0.1.0/notes"
+}
+
+test_github_release_without_tag_fails_before_publishing_when_the_tag_is_missing() {
+  setup mix_project
+  run CREATE_TAG=false
+
+  assert_status 1
+  assert_output "::error::The tag v0.1.0 doesn't exist, and the GitHub release needs it"
+  refute_changes
+}
+
+test_github_release_without_tag_does_nothing_when_the_version_is_released() {
+  setup mix_project
+  touch "$state/hex/$package-0.1.0"
+  existing_tag v0.1.0
+  existing_release v0.1.0
+  run CREATE_TAG=false
+
+  assert_status 0
+  assert_output "$package 0.1.0 is on Hex, the GitHub release v0.1.0 exists. Nothing to release"
+  refute_changes
 }
 
 test_fails_when_hex_answers_with_an_error() {
