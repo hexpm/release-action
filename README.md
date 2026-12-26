@@ -14,6 +14,8 @@ It supports Mix and Rebar3 projects, public packages and packages in an organiza
 
 The action runs inside your job. Your workflow provides what an action can't set: the trigger, the environment, the permissions, the checkout, and Erlang with Elixir or Rebar3.
 
+In the examples, replace `<commit SHA>` and `<version>` with the full commit SHA and the tag of the latest [release](https://github.com/hexpm/release-action/releases), see [Pin the action by commit SHA](#pin-the-action-by-commit-sha).
+
 ### Mix
 
 `.github/workflows/release.yml`:
@@ -53,7 +55,7 @@ jobs:
           otp-version: "28"
           elixir-version: "1.20"
 
-      - uses: hexpm/release-action@5d8fc8067d9fcfa24516c0e051dbc170ac435fbd # v1.0.0
+      - uses: hexpm/release-action@<commit SHA> # <version>
 ```
 
 The action runs `mix deps.get` and `mix hex.publish --yes --wait`, and only when the version isn't on hex.pm yet. `mix hex.publish` builds the docs with `mix docs`, so the project needs `ex_doc` or its own `docs` task.
@@ -96,7 +98,7 @@ jobs:
           rebar3-version: "3.28.0"
           install-hex: false
 
-      - uses: hexpm/release-action@5d8fc8067d9fcfa24516c0e051dbc170ac435fbd # v1.0.0
+      - uses: hexpm/release-action@<commit SHA> # <version>
 ```
 
 The action runs `rebar3 hex publish --repo hexpm --yes --wait`. The project's `rebar.config` must have `rebar3_hex` 7.5 or later in `project_plugins`, and a docs provider if the docs should be published:
@@ -131,7 +133,7 @@ The tag exists before anything is published, so a failed publish or a rejected s
 Set `tag` and `github-release` to `false` and the action only publishes to Hex. It doesn't read or create a tag or a GitHub release, and doesn't read the changelog:
 
 ```yaml
-      - uses: hexpm/release-action@5d8fc8067d9fcfa24516c0e051dbc170ac435fbd # v1.0.0
+      - uses: hexpm/release-action@<commit SHA> # <version>
         with:
           tag: false
           github-release: false
@@ -236,7 +238,7 @@ package: [organization: "acme"]
 Rebar3 has no project setting for the organization, so a Rebar3 project sets the `organization` input:
 
 ```yaml
-      - uses: hexpm/release-action@5d8fc8067d9fcfa24516c0e051dbc170ac435fbd # v1.0.0
+      - uses: hexpm/release-action@<commit SHA> # <version>
         with:
           organization: acme
 ```
