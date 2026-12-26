@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## v1.1.0
 
 * Support workflows that run on a push of the version's tag. The action fails before it publishes when the pushed tag isn't the tag of the project's version
 * Add the `tag` and `github-release` inputs. Setting both to `false` publishes to Hex without creating a tag or a GitHub release
